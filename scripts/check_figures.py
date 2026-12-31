@@ -221,7 +221,15 @@ def main(root: Path) -> int:
                 # only looks for presence cannot tell which belongs to which.
                 stated = re.search(rf"([a-z]+(?:-[a-z]+)?) {label}\b", lowered)
                 if stated is None:
-                    problems.append(f"organisation profile: no longer states a count of {label}")
+                    # Same reasoning as for modules below: a page that stops
+                    # quoting a figure has not drifted, and reporting that as
+                    # DRIFTED left two permanent lines in the weekly issue that
+                    # could only be cleared by re-adding sentences their author
+                    # deleted on purpose.
+                    unchecked.append(
+                        f"the organisation profile no longer states a count of {label}, "
+                        "so nothing on that page is being held to it"
+                    )
                 elif stated.group(1) != word:
                     problems.append(
                         f"organisation profile: says {stated.group(1)} {label}, "
@@ -234,9 +242,29 @@ def main(root: Path) -> int:
             unchecked.append("the organisation profile could not be read for lemma's count")
         else:
             word = WORDS[modules]
-            stated = re.findall(r"([a-z]+(?:-[a-z]+)?) modules", profile.lower())
+            # Only phrases where the word in front of "modules" is a count.
+            #
+            # This used to read any `<word> modules` in the profile and compare
+            # it against lemma's count, so glia's "evaluations are optional
+            # modules" was reported as lemma drifting -- for ninety-eight days,
+            # in an issue nobody could act on, three of whose five lines were
+            # this check's own noise. A check that cries wolf is how a project
+            # learns to stop reading it, which is the one thing this file exists
+            # to prevent.
+            counts = set(WORDS.values())
+            stated = [
+                said
+                for said in re.findall(r"([a-z]+(?:-[a-z]+)?) modules", profile.lower())
+                if said in counts
+            ]
             if not stated:
-                problems.append("organisation profile: no longer states a count of modules")
+                # Not a discrepancy. Prose is allowed to stop quoting a figure,
+                # and the profile has been rewritten shorter at least once since
+                # this was written. Reported so the silence is visible.
+                unchecked.append(
+                    "the organisation profile no longer states how many modules lemma has, "
+                    "so nothing on that page is being held to it"
+                )
             for said in stated:
                 if said != word:
                     problems.append(
